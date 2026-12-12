@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+.turbo/
+*.tsbuildinfo
+.env
+.env.local
+.DS_Store
+playwright-report/
+test-results/
+
+# 편집 어시스턴트 골든 셋 평가 리포트 (로컬 실행 결과)
+apps/api/test/assistant-golden/report-*.md
+apps/api/test/summary-golden/report-*.md
+
+# graphify 훅 설정 (로컬 절대경로를 쓰므로 개인 환경 전용)
+.claude/settings.json
+.codex/hooks.json
+
+# 지식 그래프 산출물은 공개하지 않음
+graphify-out/

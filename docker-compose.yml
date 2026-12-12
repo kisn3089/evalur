@@ -1,0 +1,85 @@
+# 실행: cp .env.example .env && docker compose up
+# 외부 공개 포트는 web(기본 3000) 하나. db·api 는 내부 네트워크에서만 접근한다.
+name: evalur
+
+x-api-build: &api-build
+  context: .
+  target: api
+
+x-database-url: &database-url postgres://${POSTGRES_USER:-evalur}:${POSTGRES_PASSWORD:-evalur_dev_password}@db:5432/${POSTGRES_DB:-evalur}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-evalur}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-evalur_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-evalur}
+      TZ: Asia/Seoul
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # 1회 실행: 마이그레이션(테이블 + 저장 프로시저) → 테스트 계정·샘플 설문 시드
+  migrate:
+    build: *api-build
+    image: evalur/api:local
+    command: ['sh', '-c', 'node dist/scripts/migrate.js && node dist/scripts/seed.js']
+    environment:
+      DATABASE_URL: *database-url
+      MIGRATIONS_DIR: /app/drizzle
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@example.com}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin1234!}
+      SEED_RESPONDENT_EMAIL: ${SEED_RESPONDENT_EMAIL:-respondent@example.com}
+      SEED_RESPONDENT_PASSWORD: ${SEED_RESPONDENT_PASSWORD:-Respondent1234!}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    build: *api-build
+    image: evalur/api:local
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *database-url
+      API_PORT: 4000
+      # JWT 서명 키는 api 컨테이너에만 주입한다 (web 은 쿠키 유무만 본다)
+      JWT_SECRET: ${JWT_SECRET:-local-dev-only-jwt-secret-change-me-0123456789}
+      JWT_TTL_HOURS: ${JWT_TTL_HOURS:-12}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # LLM 키는 api 컨테이너에만 주입한다. 키가 있는 Provider 만 요약에 쓰이고(순서는 관리자 설정),
+      # 둘 다 비어 있으면 요약 기능만 비활성화된다.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        API_INTERNAL_URL: http://api:4000
+    image: evalur/web:local
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:4000
+      # 로그인 화면에 기본 테스트 계정 안내를 표시 (검토 편의). 운영에서는 false
+      SHOW_TEST_ACCOUNTS: ${SHOW_TEST_ACCOUNTS:-true}
+    ports:
+      - '${WEB_PORT:-3000}:3000'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:

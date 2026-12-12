@@ -1,0 +1,5 @@
+# Windows(Docker Desktop)에서 CRLF로 인한 스크립트 오류 방지
+* text=auto eol=lf
+*.png binary
+*.ico binary
+graphify-out/graph.json merge=graphify

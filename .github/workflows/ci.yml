@@ -1,0 +1,119 @@
+# CI — 코드 검사(lint·typecheck·단위·api e2e·build)와, 실제 실행 방식(docker compose up)의 브라우저 E2E
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: lint · typecheck · test · build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: evalur
+          POSTGRES_PASSWORD: evalur_ci_password
+          POSTGRES_DB: evalur
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U evalur -d evalur"
+          --health-interval=3s
+          --health-timeout=3s
+          --health-retries=20
+
+    env:
+      # api e2e·프로시저 통합 테스트 전용 DB. globalSetup 이 없으면 만들고 마이그레이션을 적용한다
+      TEST_DATABASE_URL: postgres://evalur:evalur_ci_password@localhost:5432/evalur_test
+      TURBO_TELEMETRY_DISABLED: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        # 버전은 package.json 의 packageManager 필드를 따른다
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: API e2e (real Postgres, stored procedure)
+        run: pnpm test:e2e
+
+      - name: Build
+        run: pnpm build
+
+  compose-e2e:
+    name: docker compose up · Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # README 실행 방법 그대로: .env.example 복사 → docker compose up (LLM 키 없음)
+      - name: Start services
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait --wait-timeout 300
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared (e2e 가 스키마를 import)
+        run: pnpm --filter @survey/shared build
+
+      - name: Install Chromium
+        run: pnpm --filter @survey/e2e exec playwright install --with-deps chromium
+
+      - name: Playwright
+        run: pnpm test:ui
+
+      - name: Compose logs
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7
+
+      - name: Stop services
+        if: always()
+        run: docker compose down -v

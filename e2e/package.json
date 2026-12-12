@@ -1,0 +1,19 @@
+{
+  "name": "@survey/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:ui": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "install:browsers": "playwright install --with-deps chromium"
+  },
+  "dependencies": {
+    "@survey/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.19.0",
+    "typescript": "~6.0.3"
+  }
+}

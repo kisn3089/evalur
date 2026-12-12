@@ -1,0 +1,6 @@
+# 로컬 개발 전용: DB 포트를 호스트 5433 으로 노출 (로컬 Postgres 5432 와 충돌 방지)
+#   pnpm db:up   (= docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db)
+services:
+  db:
+    ports:
+      - '5433:5432'

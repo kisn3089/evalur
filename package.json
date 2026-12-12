@@ -1,0 +1,26 @@
+{
+  "name": "evalur",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.4",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:up": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db",
+    "db:generate": "pnpm --filter @survey/api db:generate",
+    "db:migrate": "pnpm --filter @survey/api db:migrate",
+    "db:seed": "pnpm --filter @survey/api db:seed",
+    "test:e2e": "turbo run test:e2e",
+    "test:ui": "pnpm --filter @survey/e2e test:ui"
+  },
+  "devDependencies": {
+    "turbo": "2.11.13",
+    "typescript": "~6.0.3"
+  }
+}

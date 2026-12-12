@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+onlyBuiltDependencies:
+  - '@swc/core'
+  - esbuild
+
+ignoredBuiltDependencies:
+  - "@astryxdesign/cli"
+  - "@astryxdesign/core"
+  - sharp
+  - unrs-resolver
