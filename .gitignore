@@ -21,3 +21,4 @@ apps/api/test/summary-golden/report-*.md
 
 # 지식 그래프 산출물은 공개하지 않음
 graphify-out/
+.vercel

@@ -222,6 +222,23 @@ LLM은 두 곳에서 씁니다. **설문 편집 어시스턴트**(관리자 채�
 - **상태 변경·여러 설문 일괄 수정**: 확인 단계를 두 번 거치게 하면 범위에 넣을 수 있습니다.
 - **동작이 늘어나면 tool use로 전환**: 지금은 단발 변환이라 태그 출력이 단순하지만, 조회·수정을 여러 번 오가야 하면 도구 호출 루프와 structured output이 낫습니다.
 
+### 서버(맥미니) + Vercel 분리 배포
+
+db·api는 집 서버에서 Docker로, web은 Vercel에서 서비스합니다. 브라우저는 여전히 Vercel 도메인의 `/api/*`만 부르고, Next rewrite가 서버 api로 넘기므로 쿠키는 같은 출처로 유지됩니다.
+
+1. 서버: `.env`에서 `JWT_SECRET`, `POSTGRES_PASSWORD`, 시드 비밀번호를 바꾼 뒤
+   ```bash
+   export COMPOSE_FILE=docker-compose.yml:docker-compose.server.yml
+   docker compose build api   # migrate·api 가 같은 이미지를 동시에 빌드하면 최신 Docker Desktop 에서 "already exists" 로 실패하므로 먼저 빌드
+   docker compose up -d --wait
+   ```
+   - web은 뜨지 않고, api만 `127.0.0.1:${API_HOST_PORT:-4100}`에 열립니다(`COOKIE_SECURE=true` 고정). 같은 호스트의 다른 서비스와 포트가 겹치면 `API_HOST_PORT`를 바꿉니다.
+2. 테스트만 할 때는 quick tunnel로 임시 URL을 받습니다(컨테이너를 다시 띄우면 URL이 바뀌므로 Vercel `API_INTERNAL_URL`을 고치고 재배포).
+   `docker run -d --name evalur-quick-tunnel --restart unless-stopped --network evalur_default cloudflare/cloudflared:latest tunnel --no-autoupdate --url http://api:4000`
+   → `docker logs evalur-quick-tunnel`의 `https://*.trycloudflare.com`
+   운영은 Cloudflare Tunnel에 공개 호스트(예: `evalur.ssurak.com`)를 추가하고 서비스를 `http://host.docker.internal:4100`으로 지정합니다.
+3. Vercel: 프로젝트 Root Directory를 `apps/web`으로 두고(빌드 설정은 `apps/web/vercel.json`), 환경변수 `API_INTERNAL_URL=https://evalur-api.<도메인>`을 Production·Preview에 넣습니다. rewrite 주소는 빌드 시점에 고정되므로 값을 바꾸면 다시 배포합니다. 로그인 화면에 테스트 계정을 보이려면 `SHOW_TEST_ACCOUNTS=true`도 넣습니다.
+
 ## 운영으로 가려면
 
 ### 서버 수평 확장 시 변경할 부분

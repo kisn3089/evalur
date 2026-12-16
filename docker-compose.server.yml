@@ -1,0 +1,15 @@
+# 맥미니 서버 배포 전용: db·api 만 띄우고 web 은 Vercel 에서 서비스한다.
+#   docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build
+# 같은 호스트의 ssurak 컨테이너는 호스트 포트를 쓰지 않으므로, api 만 루프백 4100 에 연다.
+# 외부 공개는 Cloudflare Tunnel 이 http://host.docker.internal:${API_HOST_PORT} 로 연결한다.
+services:
+  api:
+    environment:
+      # Vercel(HTTPS) 도메인에서 쿠키를 받으므로 Secure 필수
+      COOKIE_SECURE: 'true'
+    ports:
+      - '127.0.0.1:${API_HOST_PORT:-4100}:4000'
+
+  web:
+    # Vercel 이 대신 서비스하므로 서버에서는 기동하지 않음
+    profiles: ['local-web']
