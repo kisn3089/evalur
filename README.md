@@ -236,7 +236,7 @@ db·api는 집 서버에서 Docker로, web은 Vercel에서 서비스합니다. �
 2. 테스트만 할 때는 quick tunnel로 임시 URL을 받습니다(컨테이너를 다시 띄우면 URL이 바뀌므로 Vercel `API_INTERNAL_URL`을 고치고 재배포).
    `docker run -d --name evalur-quick-tunnel --restart unless-stopped --network evalur_default cloudflare/cloudflared:latest tunnel --no-autoupdate --url http://api:4000`
    → `docker logs evalur-quick-tunnel`의 `https://*.trycloudflare.com`
-   운영은 Cloudflare Tunnel에 공개 호스트(예: `evalur-api.<도메인>`)를 추가하고 서비스를 `http://host.docker.internal:4100`으로 지정합니다.
+   운영은 Cloudflare Tunnel에 공개 호스트(예: `evalur.ssurak.com`)를 추가하고 서비스를 `http://host.docker.internal:4100`으로 지정합니다.
 3. Vercel: 프로젝트 Root Directory를 `apps/web`으로 두고(빌드 설정은 `apps/web/vercel.json`), 환경변수 `API_INTERNAL_URL=https://evalur-api.<도메인>`을 Production·Preview에 넣습니다. rewrite 주소는 빌드 시점에 고정되므로 값을 바꾸면 다시 배포합니다. 로그인 화면에 테스트 계정을 보이려면 `SHOW_TEST_ACCOUNTS=true`도 넣습니다.
 
 ## 운영으로 가려면
